@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прибирання</title><meta name="description" content="">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Golos+Text:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--accent:#1f5fd6;--ink:#17233a;--soft:#e8f0f8;--line:#b9c8da;--pad:max(5vw,20px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:18px/1.55 "Golos Text",system-ui,sans-serif}
+h1,h2,h3,.big{font-family:Unbounded,system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,3.9vw,50px);font-weight:700;letter-spacing:-.02em;max-width:14ch}
+h2{font-size:clamp(24px,2.6vw,33px);font-weight:700;letter-spacing:-.01em}
+h3{font-size:19px;font-weight:600}
+p{margin:0;max-width:58ch}a{color:inherit;text-underline-offset:3px}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #f08a00;outline-offset:3px}
+.wrap{max-width:1160px;margin:auto}section,header,footer,nav{padding-inline:var(--pad)}
+#draft{background:#fff1c9;padding:10px var(--pad);font-size:16px;text-align:center}#draft p{max-width:none}
+nav{background:var(--soft);padding-block:18px}nav .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px}
+nav .big{font-size:18px;font-weight:700}nav a{font-weight:700;padding:10px 0;white-space:nowrap}
+header{background:var(--soft);padding-block:36px 80px}
+.top{display:grid;grid-template-columns:1fr 1.1fr;gap:40px 64px;align-items:start}
+.top p{font-size:20px;margin:22px 0 28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:10px 26px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
+.btn:hover{filter:brightness(.88)}.btn.quiet{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.calc{background:#fff;border-radius:14px;padding:28px;display:grid;gap:22px}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:700;padding:0;margin-bottom:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{position:relative;display:flex;align-items:center;min-height:46px;padding:6px 15px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;cursor:pointer}
+.opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opts label:has(:checked){background:var(--ink);color:#fff;box-shadow:none}.opts label:has(:focus-visible){outline:3px solid #f08a00;outline-offset:2px}
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.step{display:flex;align-items:center;justify-content:space-between;box-shadow:inset 0 0 0 1.5px var(--line);border-radius:8px}
+.step button{width:48px;height:48px;border:0;background:none;font-size:26px;line-height:1}.step output{font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.total{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;border-top:1.5px solid var(--line);padding-top:20px}
+.total .big{font-size:42px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.total span{font-size:16px}
+section{padding-block:clamp(56px,7vw,92px)}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:32px}.kinds p{margin-top:8px}.kinds b{display:block;margin-top:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px 72px}.two p,.two ul{margin-top:18px}
+#about{background:var(--ink);color:#fff}
+ul{list-style:none;padding:0;margin:0;font-size:22px;font-weight:600;line-height:1.7}
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:32px 72px;margin-top:32px}.faq h3{font-size:17px;line-height:1.3}.faq p{margin-top:6px}
+#book{background:var(--soft)}form{display:grid;gap:14px}form label{font-weight:700;display:grid;gap:5px}
+form input,form textarea{width:100%;min-height:50px;padding:11px 13px;border:1.5px solid #7c8ea6;border-radius:8px;background:#fff;font-weight:400}
+.send{display:flex;flex-wrap:wrap;gap:12px}.note{font-size:16px}
+footer{padding-block:28px;font-size:16px}footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px}
+@media(max-width:860px){.top,.two,.faq,.kinds{grid-template-columns:minmax(0,1fr)}header{padding-block:20px 56px}.calc{padding:20px;margin-inline:-4px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<div id="draft" hidden><p></p></div>
+<nav><div class="wrap"><span class="big" data-t="name"></span><a data-tel></a></div></nav>
+<header><div class="wrap top"><div><h1 data-t="headline"></h1><p data-t="intro"></p><a class="btn quiet" data-tel="Подзвонити: "></a></div>
+<div class="calc" id="calc" aria-label="Розрахунок ціни">
+<fieldset><legend>Вид прибирання</legend><div class="opts" id="types"></div></fieldset>
+<div class="rooms"><fieldset><legend>Кімнати</legend><div class="step" data-room="room"><button type="button" aria-label="Менше кімнат">&minus;</button><output aria-live="polite"></output><button type="button" aria-label="Більше кімнат">+</button></div></fieldset>
+<fieldset><legend>Санвузли</legend><div class="step" data-room="bath"><button type="button" aria-label="Менше санвузлів">&minus;</button><output aria-live="polite"></output><button type="button" aria-label="Більше санвузлів">+</button></div></fieldset></div>
+<fieldset><legend>Додатково</legend><div class="opts" id="extras"></div></fieldset>
+<fieldset><legend>Як часто</legend><div class="opts" id="often"></div></fieldset>
+<div class="total"><div><div class="big" id="price" aria-live="polite"></div><span id="per"></span></div><a class="btn" href="#book">Замовити</a></div>
+</div></div></header>
+<section><div class="wrap"><h2>Що входить у прибирання</h2><div class="kinds" id="kinds"></div></div></section>
+<section id="about"><div class="wrap two"><div><h2>Хто до вас приїде</h2><p data-t="about"></p></div><div><h2>Де працюємо</h2><ul id="areas"></ul></div></div></section>
+<section><div class="wrap"><h2>Часті запитання</h2><div class="faq" id="faq"></div></div></section>
+<section id="book"><div class="wrap two"><div><h2>Замовити прибирання</h2><p id="summary" aria-live="polite"></p><p class="note">Замовлення діє після того, як ми підтвердимо день і ціну.</p></div>
+<form id="form"><label>Ваше ім'я<input name="who" required autocomplete="name"></label><label>Адреса<input name="where" required autocomplete="street-address"></label><label>Зручний день<input name="day" type="date" required></label><label>Що нам варто знати?<textarea name="more" rows="3"></textarea></label>
+<div class="send"><button class="btn" value="tg" id="tg">Надіслати в Telegram</button><button class="btn" value="vb" id="vb">Надіслати у Viber</button><button class="btn quiet" value="copy">Скопіювати текст</button></div><p class="note" id="sent" role="status"></p></form></div></section>
+<footer><div class="wrap"><b data-t="name"></b><span data-t="city"></span><a data-tel></a></div></footer>
+<script src="company.js"></script>
+<script>{
+const C=COMPANY,P=C.prices,$=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)];
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+document.documentElement.style.setProperty('--accent',C.accent);
+document.title=`${C.name} | Прибирання, ${C.city}`;document.querySelector('[name=description]').content=C.intro;
+if(C.mode!=='live'){const m=el('meta','');m.name='robots';m.content='noindex';document.head.append(m);$('draft').hidden=false;
+  $('draft').firstChild.textContent=C.mode==='sample'?'Це зразок сайту. Компанія й ціни вигадані.':`Чернетка для «${C.name}». Це не офіційний сайт компанії, ціни вказано для прикладу.`}
+all('[data-t]').forEach(e=>e.textContent=C[e.dataset.t]);
+const tel=C.phone.replace(/[^\d+]/g,'');
+all('[data-tel]').forEach(a=>{a.href='tel:'+tel;a.textContent=a.dataset.tel+C.phone});
+$('tg').hidden=!C.telegram;$('vb').hidden=!C.viber;
+const opts=(id,list,type,first)=>$(id).append(...list.map((o,i)=>{const l=el('label',o.name),n=el('input','');n.type=type;n.name=id;n.value=i;n.checked=type==='radio'&&i===first;l.prepend(n);return l}));
+opts('types',P.types,'radio',0);opts('extras',P.extras,'checkbox');opts('often',P.often,'radio',0);
+const n={room:2,bath:1},max={room:8,bath:5},min={room:1,bath:1};
+const estimate=(t,o,x,room,bath)=>Math.round(((P.base+P.room*room+P.bathroom*bath)*t.factor*(1-o.off/100)+x.reduce((s,e)=>s+e.price,0))/10)*10;
+const uah=v=>v.toLocaleString('uk-UA')+' грн';
+const word=(k,one,few,many)=>`${k} ${k%10===1&&k%100!==11?one:k%10>1&&k%10<5&&(k%100<12||k%100>14)?few:many}`;
+const pick=(id,list)=>all(`#${id} input:checked`).map(i=>list[i.value]);
+let summary='';
+function show(){
+  const [t]=pick('types',P.types),[o]=pick('often',P.often),x=pick('extras',P.extras),price=uah(estimate(t,o,x,n.room,n.bath));
+  for(const r in n){const s=document.querySelector(`[data-room=${r}]`),[less,more]=s.querySelectorAll('button');s.querySelector('output').textContent=n[r];less.disabled=n[r]<=min[r];more.disabled=n[r]>=max[r]}
+  $('price').textContent=price;$('per').textContent='За один візит'+(o.off?`, знижка ${o.off}%`:'');
+  summary=`${t.name}, ${word(n.room,'кімната','кімнати','кімнат')}, ${word(n.bath,'санвузол','санвузли','санвузлів')}. ${x.length?'Додатково: '+x.map(e=>e.name.toLowerCase()).join(', ')+'. ':''}${o.name}. Ціна: ${price}.`;$('summary').textContent=summary}
+all('.step').forEach(s=>s.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{n[s.dataset.room]+=i?1:-1;show()}));
+$('calc').onchange=show;show();
+$('kinds').append(...P.types.map(t=>{const d=el('div','');d.append(el('h3',t.name),el('p',t.text),el('b',`2 кімнати й санвузол: ${uah(estimate(t,{off:0},[],2,1))}`));return d}));
+$('areas').append(...C.areas.map(a=>el('li',a)));
+$('faq').append(...C.questions.map(([q,a])=>{const d=el('div','');d.append(el('h3',q),el('p',a));return d}));
+const today=new Date();$('form').day.min=new Date(today-today.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('form').onsubmit=async e=>{e.preventDefault();const f=e.target,by=e.submitter?.value||'copy';
+  const [y,m,d]=f.day.value.split('-');
+  const text=`Добрий день! Хочу замовити прибирання.\n${summary}\nІм'я: ${f.who.value}\nАдреса: ${f.where.value}\nЗручний день: ${d}.${m}.${y}${f.more.value?'\nПримітка: '+f.more.value:''}`;
+  let copied=true;try{await navigator.clipboard.writeText(text)}catch{copied=false}
+  $('sent').textContent=by==='copy'?(copied?`Текст скопійовано. Надішліть його нам на номер ${C.phone}.`:`Не вдалося скопіювати. Подзвоніть нам: ${C.phone}.`)
+    :'Має відкритися чат із готовим текстом, натисніть там «Надіслати».'+(copied?' Якщо чат порожній, вставте текст: він уже скопійований.':` Якщо чат не відкрився, подзвоніть: ${C.phone}.`);
+  if(by==='tg')location.href=`https://t.me/${C.telegram}?text=${encodeURIComponent(text)}`;
+  if(by==='vb')location.href=`viber://chat?number=${encodeURIComponent(tel)}&draft=${encodeURIComponent(text)}`};
+}</script></body></html>
