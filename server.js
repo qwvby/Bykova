@@ -27,7 +27,7 @@ try { S = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
 catch (e) { if (e.code !== 'ENOENT') { log('state unreadable', e.message); try { S = JSON.parse(fs.readFileSync(FILE + '.bak', 'utf8')); } catch {} } }
 S.invite ??= rnd(6); const INVITES = [E.INVITE_CODE || S.invite, S.invite]; // код із листівки та попередній
 const isInvite = c => INVITES.includes(c); S.playKey ??= rnd(12); S.testKey ??= rnd(12);
-S.saves ??= {}; S.offset ??= 0; S.alerts ??= {}; S.others ??= {};
+S.saves ??= {}; S.offset ??= 0; S.alerts ??= {}; S.others ??= {}; S.testers ??= {};
 function persist() {
   const t = FILE + '.tmp';
   fs.writeFileSync(t, JSON.stringify(S));
@@ -83,9 +83,13 @@ ${S.promo?.code ? '✅' : '❌'} ${S.promo?.code ? `Код додано: ${esc(S
 ${S.sent ? `✅ Повідомлення надіслано: ${kyiv(S.sent)}` : `⏰ Повідомлення піде: ${kyiv(SEND_AT)} за Києвом`}
 ${S.finished ? `🏆 Гру пройдено: ${kyiv(S.finished)}` : sv ? `🎮 Гра почалася, зірок: ${Math.min(5, sv.level || 0)} з 5` : '🎮 Гру ще не почато'}`;
 }
+const bindKb = chat => Date.now() >= SEND_AT ? {} : { reply_markup: { inline_keyboard: [[{ text: '🧪 Це тест: надіслати зараз і звільнити місце', callback_data: 't:' + chat }], [{ text: 'Просто звільнити місце', callback_data: 'f:' + chat }]] } };
+function freePlayer() { // тестовий акаунт більше не може зайняти місце брата
+  S.testers[S.player.chat] = 1; S.others[S.player.chat] = S.player.name; S.player = null; S.letters = []; S.askedTest = 0; persist(); log('player place freed');
+}
 function bindPlayer(chat, name) {
-  S.player = { chat, name }; persist(); log('player linked');
-  tellAdmin(`✅ Готово! <b>${esc(name)}</b> натиснув Start. ${Date.now() >= SEND_AT ? 'Повідомлення від Санти йде просто зараз.' : `Повідомлення від Санти прийде цій людині ${kyiv(SEND_AT)}.`}`);
+  S.player = { chat, name }; delete S.testers[chat]; S.askedTest = 1; persist(); log('player linked');
+  tellAdmin(`✅ Готово! <b>${esc(name)}</b> натиснув Start. ${Date.now() >= SEND_AT ? 'Повідомлення від Санти йде просто зараз.' : `Повідомлення від Санти прийде цій людині ${kyiv(SEND_AT)}.`}`, bindKb(chat));
 }
 async function givePromo() { // код додали вже після проходження
   if (S.finished && S.player && S.promo?.code && !S.promoSent) {
@@ -123,7 +127,8 @@ async function onMessage(m) {
   }
 
   // ---- брат та інші ----
-  if (start && isInvite(start[1]) && (!S.player || S.player.chat === chat)) bindPlayer(chat, name);
+  if (start && isInvite(start[1]) && S.testers[chat]) tellAdmin(`🧪 Тестовий акаунт <b>${esc(name)}</b> знову відкрив код. Місце брата він не займає.`);
+  else if (start && isInvite(start[1]) && (!S.player || S.player.chat === chat)) bindPlayer(chat, name);
   const isPlayer = S.player?.chat === chat;
   if (!isPlayer && !S.others[chat]) {
     if (Object.keys(S.others).length < 200) { S.others[chat] = name; persist(); }
@@ -139,6 +144,13 @@ async function onMessage(m) {
 async function onCallback(q) {
   tg('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
   if (q.from.id !== S.admin) return;
+  const t = /^([tf]):(-?\d+)$/.exec(q.data || '');
+  if (t) {
+    if (S.player?.chat !== +t[2] || S.sent || Date.now() >= SEND_AT) return say(S.admin, 'Ця кнопка вже не діє.\n\n' + status(), adminKb);
+    if (t[1] === 't') { try { await midnight(S.player.chat, S.testKey); log('test message sent to tester'); } catch (e) { return say(S.admin, `⚠️ Не вдалося надіслати: ${esc(e.message)}`); } }
+    const n = S.player.name; freePlayer();
+    return say(S.admin, `${t[1] === 't' ? `✅ Повідомлення від Санти щойно прийшло акаунту <b>${esc(n)}</b>, з тестовим посиланням.\n\n` : ''}Місце для брата знову вільне. Опівночі <b>${esc(n)}</b> нічого не отримає.`, adminKb);
+  }
   const m = /^p:(-?\d+)$/.exec(q.data || '');
   if (m && S.others[m[1]]) bindPlayer(+m[1], S.others[m[1]]);
 }
@@ -158,6 +170,7 @@ async function poll() {
         tg('setMyDescription', { description: '🎅 Пошта Санта-Клауса. Натисни Start і напиши мені листа!' }).catch(() => {});
       }
       await sendTest().catch(e => log('test failed', e.message));
+      if (S.admin && S.player && !S.askedTest && Date.now() < SEND_AT) { S.askedTest = 1; persist(); tellAdmin(`Зараз місце брата займає <b>${esc(S.player.name)}</b>. Якщо це тестовий акаунт, натисніть кнопку.`, bindKb(S.player.chat)); }
       const ups = await tg('getUpdates', { offset: S.offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 40000);
       for (const u of ups) {
         S.offset = u.update_id + 1;
