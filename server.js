@@ -101,11 +101,14 @@ async function photo(chat, img, caption) {
   const f = new FormData(); f.set('chat_id', String(chat)); f.set('caption', caption); f.set('parse_mode', 'HTML'); f.set('photo', new Blob([img], { type: 'image/jpeg' }), 'sertyfikat.jpg');
   const j = await (await fetch(`${API}/bot${TOKEN}/sendPhoto`, { method: 'POST', body: f, signal: AbortSignal.timeout(30000) })).json(); if (!j.ok) throw new Error(j.description || 'photo error');
 }
+let CARD = null; try { CARD = fs.readFileSync(path.join(DIR, 'card.jpg')); } catch (e) { log('no card', e.message); }
+const sendCard = async chat => { if (!CARD) return false; try { await photo(chat, CARD, ''); return true; } catch (e) { log('card failed', e.message); return false; } }; // листівка-привітання; якщо не пройшла, сертифікат усе одно йде
 let giving = false, giftTry = 0;
 async function giveGift(img) { // після проходження сертифікат приходить іще й у Telegram: картинкою, а якщо її немає, то текстом
   if (giving || (!img && Date.now() < giftTry) || !(S.finished && S.player && !S.giftSent)) return;
   giving = true; giftTry = Date.now() + 30000;
   try {
+    if (!S.cardSent && await sendCard(S.player.chat)) { S.cardSent = Date.now(); persist(); log('card sent'); }
     let ok = false; if (img) try { await photo(S.player.chat, img, giftText()); ok = true; } catch (e) { log('photo failed', e.message); }
     if (!ok) await say(S.player.chat, giftText());
     S.giftSent = Date.now(); persist(); log('gift sent', ok ? 'photo' : 'text');
@@ -130,7 +133,7 @@ async function onMessage(m) {
     if (start) return say(chat, isInvite(start[1]) ? 'Код працює. Тепер його має відсканувати брат зі свого телефона.' : status(), adminKb);
     if (text === '📋 Стан' || text === '/status') { S.step = null; return say(chat, status(), adminKb); }
     if (text === '🔗 Посилання для брата') return say(chat, `Надішліть брату:\n\nГлянь, тут можна написати листа Santa Claus 😄 ${inviteLink()}`);
-    if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); await say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить.\n\nА це прийде йому після перемоги, разом із картинкою сертифіката:'); return say(chat, giftText()); }
+    if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); await say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить.\n\nА це прийде йому після перемоги, разом із картинкою сертифіката:'); await sendCard(chat); return say(chat, giftText()); }
     if (['🎁 Змінити подарунок', '🎁 Додати код', '/gift'].includes(text)) return askGift();
     if (S.step === 'what' && text) { S.newWhat = text.replace(/\s+/g, ' ').replace(/^на /i, '').slice(0, 60); S.step = 'amount'; persist(); return say(chat, 'Яка сума в гривнях? Напишіть тільки число, наприклад 1500.'); }
     if (S.step === 'amount' && text) {
@@ -189,6 +192,7 @@ async function poll() {
         tg('setMyDescription', { description: '🎅 Пошта Santa Claus. Натисни Start і напиши мені листа!' }).catch(() => {});
       }
       if (S.admin && !S.v2) { S.v2 = 1; S.step = null; persist(); await say(S.admin, `Гру оновлено. Код магазину більше не потрібен: у сертифікаті тепер ${S.gift.amount} грн на ${esc(S.gift.what)}. Змінити можна кнопкою «🎁 Змінити подарунок».\n\nОсь що отримає брат після перемоги, разом із картинкою сертифіката:`, adminKb).catch(() => {}); trySay(S.admin, giftText()); }
+      if (S.admin && !S.v3 && CARD) { S.v3 = 1; persist(); await say(S.admin, 'Після перемоги брат отримає ще й цю листівку, а одразу за нею сертифікат:').catch(() => {}); if (await sendCard(S.admin)) log('card shown to admin'); }
       await sendTest().catch(e => log('test failed', e.message));
       if (S.admin && S.player && !S.askedTest && Date.now() < SEND_AT) { S.askedTest = 1; persist(); tellAdmin(`Зараз місце брата займає <b>${esc(S.player.name)}</b>. Якщо це тестовий акаунт, натисніть кнопку.`, bindKb(S.player.chat)); }
       const ups = await tg('getUpdates', { offset: S.offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 40000);
@@ -265,7 +269,10 @@ http.createServer(async (req, res) => {
       for await (const c of req) { n += c.length; if (n > 2e6) return json(res, 413, { ok: false }); parts.push(c); }
       const img = Buffer.concat(parts); if (img[0] !== 0xff || img[1] !== 0xd8) return json(res, 400, { ok: false });
       if (r === 'player') { if (S.finished) await giveGift(img); return json(res, 200, { ok: !!S.giftSent }); }
-      if (S.admin && Date.now() > (S.certTest || 0) + 60000) { S.certTest = Date.now(); photo(S.admin, img, '🧪 Тестову гру пройдено. Таку картинку отримає брат, із таким текстом:\n\n' + giftText()).catch(e => log('test photo', e.message)); }
+      if (Date.now() > (S.certTest || 0) + 60000) { // тестове проходження: ті самі листівка й сертифікат ідуть організаторці та тестовим акаунтам, не братові
+        S.certTest = Date.now(); persist(); log('test finished');
+        for (const c of new Set([S.admin, ...Object.keys(S.testers).map(Number)])) if (c && c !== S.player?.chat) { await sendCard(c); await photo(c, img, (c === S.admin ? '🧪 Тестову гру пройдено. Таку картинку отримає брат, із таким текстом:\n\n' : '') + giftText()).then(() => log('test gift sent'), e => log('test photo', e.message)); }
+      }
       return json(res, 200, { ok: true });
     }
     let p = path.normalize(decodeURIComponent(u.pathname)); if (p === '/') p = '/index.html';
