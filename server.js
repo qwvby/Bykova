@@ -141,6 +141,12 @@ async function onCallback(q) {
   if (m && S.others[m[1]]) bindPlayer(+m[1], S.others[m[1]]);
 }
 
+async function sendTest() { // один раз показуємо організаторці, як виглядатиме повідомлення
+  if (!S.admin || S.testSent) return;
+  await say(S.admin, '🧪 Ось так виглядатиме повідомлення для брата. Посилання в ньому тестове: пройдіть гру самі, його прогрес це не змінить.');
+  await midnight(S.admin, S.testKey); S.testSent = Date.now(); persist(); log('test message sent to admin');
+}
+
 async function poll() {
   for (;;) {
     try {
@@ -149,6 +155,7 @@ async function poll() {
         await tg('deleteWebhook').catch(() => {});
         tg('setMyDescription', { description: '🎅 Пошта Санта-Клауса. Натисни Start і напиши мені листа!' }).catch(() => {});
       }
+      await sendTest().catch(e => log('test failed', e.message));
       const ups = await tg('getUpdates', { offset: S.offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 40000);
       for (const u of ups) {
         S.offset = u.update_id + 1;
