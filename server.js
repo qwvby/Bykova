@@ -13,6 +13,7 @@ const ADMIN_KEY = E.ADMIN_KEY || '';
 const API = E.TELEGRAM_API || 'https://api.telegram.org';
 const NAME = E.PLAYER_NAME || 'Мандрівник';
 const NAME_VOC = E.PLAYER_NAME_VOC || 'друже';
+const SHOW_TO = E.SHOW_TO || 'вдома'; // кому показати сертифікат; до фіналу гра цього не повідомляє
 // 00:00 1 січня 2027 за Києвом
 const SEND_AT = Date.parse(E.SEND_AT || '2027-01-01T00:00:00+02:00');
 const BASE = (E.PUBLIC_URL || (E.RAILWAY_PUBLIC_DOMAIN ? 'https://' + E.RAILWAY_PUBLIC_DOMAIN : 'http://localhost:' + PORT)).replace(/\/$/, '');
@@ -81,7 +82,7 @@ function status() {
 ${S.player ? '✅' : '❌'} ${S.player ? `Брат натиснув Start: ${esc(S.player.name)}` : 'Брат ще не натиснув Start. Покажіть йому листівку з QR-кодом.'}
 🎁 Подарунок у сертифікаті: ${S.gift.amount} грн на ${esc(S.gift.what)}
 ${S.sent ? `✅ Повідомлення надіслано: ${kyiv(S.sent)}` : `⏰ Повідомлення піде: ${kyiv(SEND_AT)} за Києвом`}
-${S.finished ? `🏆 Гру пройдено: ${kyiv(S.finished)}` : sv ? `🎮 Гра почалася, зірок: ${Math.min(5, sv.level || 0)} з 5` : '🎮 Гру ще не почато'}`;
+${S.finished ? `🏆 Гру пройдено: ${kyiv(S.finished)}` : sv ? `🎮 Гра почалася, зірок: ${Math.min(5, sv.level || 0)} з 5` : '🎮 Гру ще не почато'}${Object.keys(S.testers).length ? `\n🧪 Тестові акаунти, вони не отримають повідомлення опівночі: ${Object.keys(S.testers).map(c => esc(S.others[c] || c)).join(', ')}` : ''}`;
 }
 const bindKb = chat => Date.now() >= SEND_AT ? {} : { reply_markup: { inline_keyboard: [[{ text: '🧪 Це тест: надіслати зараз і звільнити місце', callback_data: 't:' + chat }], [{ text: 'Просто звільнити місце', callback_data: 'f:' + chat }]] } };
 function freePlayer() { // тестовий акаунт більше не може зайняти місце брата
@@ -95,7 +96,7 @@ const giftText = () => `🎁 <b>${esc(NAME_VOC)}, ось твій подарун
 
 Ти пройшов усі п'ять світів і здолав Крижаного Велетня. За це Santa Claus дарує тобі <b>${S.gift.amount} грн</b> на ${esc(S.gift.what)}.
 
-Збережи сертифікат. Коли назбираєш решту, покажи його вдома, і подарунок стане твоїм.`;
+Збережи сертифікат. Коли назбираєш решту, покажи його ${esc(SHOW_TO)}, і подарунок стане твоїм.`;
 const giftKb = { reply_markup: { inline_keyboard: [[{ text: '🎁 Змінити подарунок', callback_data: 'g' }]] } };
 async function photo(chat, img, caption) {
   const f = new FormData(); f.set('chat_id', String(chat)); f.set('caption', caption); f.set('parse_mode', 'HTML'); f.set('photo', new Blob([img], { type: 'image/jpeg' }), 'sertyfikat.jpg');
@@ -155,7 +156,7 @@ async function onMessage(m) {
   }
 
   // ---- брат та інші ----
-  if (start && isInvite(start[1]) && S.testers[chat]) tellAdmin(`🧪 Тестовий акаунт <b>${esc(name)}</b> знову відкрив код. Місце брата він не займає.`);
+  if (start && isInvite(start[1]) && S.testers[chat]) tellAdmin(`🧪 Тестовий акаунт <b>${esc(name)}</b> знову відкрив код. Місце брата він не займає. Якщо це насправді телефон брата, натисніть кнопку.`, { reply_markup: { inline_keyboard: [[{ text: 'Так, це брат', callback_data: 'p:' + chat }]] } });
   else if (start && isInvite(start[1]) && (!S.player || S.player.chat === chat)) bindPlayer(chat, name);
   const isPlayer = S.player?.chat === chat;
   if (!isPlayer && !S.others[chat]) {
@@ -267,12 +268,12 @@ http.createServer(async (req, res) => {
     }
     if (u.pathname === '/api/finish' && req.method === 'POST') {
       const b = await body(req), r = role(b.k), done = (S.saves[b.k]?.level || 0) >= 6;
-      if (r !== 'player') return json(res, 200, { role: r, name: r === 'test' ? NAME : '', amount: S.gift.amount, what: S.gift.what });
+      if (r !== 'player') return json(res, 200, { role: r, name: r === 'test' ? NAME : '', amount: S.gift.amount, what: S.gift.what, show: r === 'test' ? SHOW_TO : '' });
       if (!done || Date.now() < SEND_AT) return json(res, 403, { error: 'not finished' });
       const first = !S.finished; S.finished ||= Date.now();
       persist();
       if (first) tellAdmin(`🏆 Брат пройшов гру й отримав сертифікат: ${S.gift.amount} грн на ${esc(S.gift.what)}.`);
-      return json(res, 200, { role: r, name: NAME, amount: S.gift.amount, what: S.gift.what });
+      return json(res, 200, { role: r, name: NAME, amount: S.gift.amount, what: S.gift.what, show: SHOW_TO });
     }
     if (u.pathname === '/api/cert' && req.method === 'POST') { // картинка сертифіката, намальована в браузері
       const k = u.searchParams.get('k'), r = role(k), parts = []; let n = 0; if (r === 'guest') return json(res, 403, { ok: false });
