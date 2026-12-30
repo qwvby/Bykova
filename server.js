@@ -102,6 +102,13 @@ async function photo(chat, img, caption) {
   const j = await (await fetch(`${API}/bot${TOKEN}/sendPhoto`, { method: 'POST', body: f, signal: AbortSignal.timeout(30000) })).json(); if (!j.ok) throw new Error(j.description || 'photo error');
 }
 let CARD = null; try { CARD = fs.readFileSync(path.join(DIR, 'card.jpg')); } catch (e) { log('no card', e.message); }
+let SAMPLE = null; try { // зразок сертифіката зашифрований, бо на ньому ім'я, а репозиторій відкритий
+  const b = fs.readFileSync(path.join(DIR, 'sample.bin')), d = crypto.createDecipheriv('aes-256-gcm', crypto.scryptSync(ADMIN_KEY, b.subarray(0, 16), 32), b.subarray(16, 28)); d.setAuthTag(b.subarray(28, 44)); SAMPLE = Buffer.concat([d.update(b.subarray(44)), d.final()]);
+} catch (e) { log('no sample', e.message); }
+const sendGiftPreview = async chat => { // зразок намальований для 1500 грн на навушники, тож після зміни подарунка показуємо лише текст
+  if (SAMPLE && S.gift.amount === 1500 && S.gift.what === 'нові навушники') try { await photo(chat, SAMPLE, giftText()); return true; } catch (e) { log('sample failed', e.message); }
+  return trySay(chat, giftText());
+};
 const sendCard = async chat => { if (!CARD) return false; try { await photo(chat, CARD, ''); return true; } catch (e) { log('card failed', e.message); return false; } }; // листівка-привітання; якщо не пройшла, сертифікат усе одно йде
 let giving = false, giftTry = 0;
 async function giveGift(img) { // після проходження сертифікат приходить іще й у Telegram: картинкою, а якщо її немає, то текстом
@@ -133,7 +140,7 @@ async function onMessage(m) {
     if (start) return say(chat, isInvite(start[1]) ? 'Код працює. Тепер його має відсканувати брат зі свого телефона.' : status(), adminKb);
     if (text === '📋 Стан' || text === '/status') { S.step = null; return say(chat, status(), adminKb); }
     if (text === '🔗 Посилання для брата') return say(chat, `Надішліть брату:\n\nГлянь, тут можна написати листа Santa Claus 😄 ${inviteLink()}`);
-    if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); await say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить.\n\nА це прийде йому після перемоги, разом із картинкою сертифіката:'); await sendCard(chat); return say(chat, giftText()); }
+    if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); await say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить.\n\nА це прийде йому після перемоги, разом із картинкою сертифіката:'); await sendCard(chat); return sendGiftPreview(chat); }
     if (['🎁 Змінити подарунок', '🎁 Додати код', '/gift'].includes(text)) return askGift();
     if (S.step === 'what' && text) { S.newWhat = text.replace(/\s+/g, ' ').replace(/^на /i, '').slice(0, 60); S.step = 'amount'; persist(); return say(chat, 'Яка сума в гривнях? Напишіть тільки число, наприклад 1500.'); }
     if (S.step === 'amount' && text) {
@@ -193,6 +200,7 @@ async function poll() {
       }
       if (S.admin && !S.v2) { S.v2 = 1; S.step = null; persist(); await say(S.admin, `Гру оновлено. Код магазину більше не потрібен: у сертифікаті тепер ${S.gift.amount} грн на ${esc(S.gift.what)}. Змінити можна кнопкою «🎁 Змінити подарунок».\n\nОсь що отримає брат після перемоги, разом із картинкою сертифіката:`, adminKb).catch(() => {}); trySay(S.admin, giftText()); }
       if (S.admin && !S.v3 && CARD) { S.v3 = 1; persist(); await say(S.admin, 'Після перемоги брат отримає ще й цю листівку, а одразу за нею сертифікат:').catch(() => {}); if (await sendCard(S.admin)) log('card shown to admin'); }
+      if (S.admin && !S.v4 && SAMPLE) { S.v4 = 1; persist(); if (await sendGiftPreview(S.admin) === true) log('certificate shown to admin'); }
       await sendTest().catch(e => log('test failed', e.message));
       if (S.admin && S.player && !S.askedTest && Date.now() < SEND_AT) { S.askedTest = 1; persist(); tellAdmin(`Зараз місце брата займає <b>${esc(S.player.name)}</b>. Якщо це тестовий акаунт, натисніть кнопку.`, bindKb(S.player.chat)); }
       const ups = await tg('getUpdates', { offset: S.offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 40000);
