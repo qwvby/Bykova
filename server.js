@@ -25,7 +25,8 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 let S = {};
 try { S = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
 catch (e) { if (e.code !== 'ENOENT') { log('state unreadable', e.message); try { S = JSON.parse(fs.readFileSync(FILE + '.bak', 'utf8')); } catch {} } }
-S.invite ??= rnd(6); S.playKey ??= rnd(12); S.testKey ??= rnd(12);
+S.invite ??= rnd(6); const INVITES = [E.INVITE_CODE || S.invite, S.invite]; // код із листівки та попередній
+const isInvite = c => INVITES.includes(c); S.playKey ??= rnd(12); S.testKey ??= rnd(12);
 S.saves ??= {}; S.offset ??= 0; S.alerts ??= {}; S.others ??= {};
 function persist() {
   const t = FILE + '.tmp';
@@ -73,11 +74,11 @@ function midnight(chat, key) {
 
 const adminKb = { reply_markup: { keyboard: [[{ text: '📋 Стан' }, { text: '🎁 Додати код' }], [{ text: '🧪 Показати повідомлення' }, { text: '🔗 Посилання для брата' }]], resize_keyboard: true } };
 const kyiv = t => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', dateStyle: 'long', timeStyle: 'short' });
-const inviteLink = () => `https://t.me/${me?.username}?start=${S.invite}`;
+const inviteLink = () => `https://t.me/${me?.username}?start=${INVITES[0]}`;
 function status() {
   const sv = S.saves[S.playKey];
   return `<b>Стан сюрпризу</b>
-${S.player ? '✅' : '❌'} ${S.player ? `Брат натиснув Start: ${esc(S.player.name)}` : 'Брат ще не натиснув Start. Надішліть йому посилання.'}
+${S.player ? '✅' : '❌'} ${S.player ? `Брат натиснув Start: ${esc(S.player.name)}` : 'Брат ще не натиснув Start. Покажіть йому листівку з QR-кодом.'}
 ${S.promo?.code ? '✅' : '❌'} ${S.promo?.code ? `Код додано: ${esc(S.promo.amount)} грн, ${esc(S.promo.shop)}` : 'Код подарунка ще не додано'}
 ${S.sent ? `✅ Повідомлення надіслано: ${kyiv(S.sent)}` : `⏰ Повідомлення піде: ${kyiv(SEND_AT)} за Києвом`}
 ${S.finished ? `🏆 Гру пройдено: ${kyiv(S.finished)}` : sv ? `🎮 Гра почалася, зірок: ${Math.min(5, sv.level || 0)} з 5` : '🎮 Гру ще не почато'}`;
@@ -102,11 +103,11 @@ async function onMessage(m) {
   if (start && ADMIN_KEY && start[1] === ADMIN_KEY) {
     S.admin = chat; if (S.player?.chat === chat) S.player = null; persist(); log('admin linked');
     await say(chat, `Вітаю! Це пульт сюрпризу для брата, його бачите тільки ви.\n\n${status()}`, adminKb);
-    return say(chat, `<b>Що зробити:</b>\n1. Надішліть брату це посилання, і хай натисне Start:\n${inviteLink()}\n\n2. Натисніть «🎁 Додати код», коли купите сертифікат.`);
+    return say(chat, `<b>Що зробити:</b>\n1. Покажіть брату листівку з QR-кодом або надішліть це посилання. Він має натиснути Start:\n${inviteLink()}\n\n2. Натисніть «🎁 Додати код», коли купите сертифікат.`);
   }
 
   if (chat === S.admin) {
-    if (start) return say(chat, start[1] === S.invite ? 'Посилання працює. Тепер надішліть його брату: він має відкрити його зі свого Telegram.' : status(), adminKb);
+    if (start) return say(chat, isInvite(start[1]) ? 'Код працює. Тепер його має відсканувати брат зі свого телефона.' : status(), adminKb);
     if (text === '📋 Стан' || text === '/status') { S.step = null; return say(chat, status(), adminKb); }
     if (text === '🔗 Посилання для брата') return say(chat, `Надішліть брату:\n\nГлянь, тут можна написати листа Санті 😄 ${inviteLink()}`);
     if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); return say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить, а справжній код у ньому не показується.'); }
@@ -122,7 +123,7 @@ async function onMessage(m) {
   }
 
   // ---- брат та інші ----
-  if (start && start[1] === S.invite && (!S.player || S.player.chat === chat)) bindPlayer(chat, name);
+  if (start && isInvite(start[1]) && (!S.player || S.player.chat === chat)) bindPlayer(chat, name);
   const isPlayer = S.player?.chat === chat;
   if (!isPlayer && !S.others[chat]) {
     if (Object.keys(S.others).length < 200) { S.others[chat] = name; persist(); }
