@@ -1,4 +1,4 @@
-// Сервер гри + бот Санти. Без залежностей, Node 20+.
+// Сервер гри + бот Santa Claus. Без залежностей, Node 20+.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ try { S = JSON.parse(fs.readFileSync(FILE, 'utf8')); }
 catch (e) { if (e.code !== 'ENOENT') { log('state unreadable', e.message); try { S = JSON.parse(fs.readFileSync(FILE + '.bak', 'utf8')); } catch {} } }
 S.invite ??= rnd(6); const INVITES = [E.INVITE_CODE || S.invite, S.invite]; // код із листівки та попередній
 const isInvite = c => INVITES.includes(c); S.playKey ??= rnd(12); S.testKey ??= rnd(12);
-S.saves ??= {}; S.offset ??= 0; S.alerts ??= {}; S.others ??= {}; S.testers ??= {};
+S.saves ??= {}; S.offset ??= 0; S.alerts ??= {}; S.others ??= {}; S.testers ??= {}; S.gift ??= { what: 'нові навушники', amount: 1500 }; delete S.promo; delete S.draft;
 function persist() {
   const t = FILE + '.tmp';
   fs.writeFileSync(t, JSON.stringify(S));
@@ -58,7 +58,7 @@ function midnight(chat, key) {
   return say(chat,
 `🎅 <b>Хо-хо-хо, ${esc(NAME_VOC)}! З Новим 2027 роком!</b>
 
-Пише Санта-Клаус. ${S.letters?.length ? 'Твій лист я отримав, і подарунок' : 'Подарунок'} для тебе вже був у санях. Але цієї ночі Крижаний Велетень розбив мій Зоряний Компас і розкидав п'ять його зірок по п'яти світах. Без компаса сани не злетять.
+Пише Santa Claus. ${S.letters?.length ? 'Твій лист я отримав, і подарунок' : 'Подарунок'} для тебе вже був у санях. Але цієї ночі Крижаний Велетень розбив мій Зоряний Компас і розкидав п'ять його зірок по п'яти світах. Без компаса сани не злетять.
 
 Мої ельфи вміють пакувати подарунки, а от стрибати над прірвами, копати шахти й ламати голову над загадками вміють не дуже. Тут потрібен ти.
 
@@ -72,14 +72,14 @@ function midnight(chat, key) {
     { reply_markup: { inline_keyboard: [[{ text: '❄️ Почати пригоду', url }]] } });
 }
 
-const adminKb = { reply_markup: { keyboard: [[{ text: '📋 Стан' }, { text: '🎁 Додати код' }], [{ text: '🧪 Показати повідомлення' }, { text: '🔗 Посилання для брата' }]], resize_keyboard: true } };
+const adminKb = { reply_markup: { keyboard: [[{ text: '📋 Стан' }, { text: '🎁 Змінити подарунок' }], [{ text: '🧪 Показати повідомлення' }, { text: '🔗 Посилання для брата' }]], resize_keyboard: true } };
 const kyiv = t => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', dateStyle: 'long', timeStyle: 'short' });
 const inviteLink = () => `https://t.me/${me?.username}?start=${INVITES[0]}`;
 function status() {
   const sv = S.saves[S.playKey];
   return `<b>Стан сюрпризу</b>
 ${S.player ? '✅' : '❌'} ${S.player ? `Брат натиснув Start: ${esc(S.player.name)}` : 'Брат ще не натиснув Start. Покажіть йому листівку з QR-кодом.'}
-${S.promo?.code ? '✅' : '❌'} ${S.promo?.code ? `Код додано: ${esc(S.promo.amount)} грн, ${esc(S.promo.shop)}` : 'Код подарунка ще не додано'}
+🎁 Подарунок у сертифікаті: ${S.gift.amount} грн на ${esc(S.gift.what)}
 ${S.sent ? `✅ Повідомлення надіслано: ${kyiv(S.sent)}` : `⏰ Повідомлення піде: ${kyiv(SEND_AT)} за Києвом`}
 ${S.finished ? `🏆 Гру пройдено: ${kyiv(S.finished)}` : sv ? `🎮 Гра почалася, зірок: ${Math.min(5, sv.level || 0)} з 5` : '🎮 Гру ще не почато'}`;
 }
@@ -89,14 +89,30 @@ function freePlayer() { // тестовий акаунт більше не мо�
 }
 function bindPlayer(chat, name) {
   S.player = { chat, name }; delete S.testers[chat]; S.askedTest = 1; persist(); log('player linked');
-  tellAdmin(`✅ Готово! <b>${esc(name)}</b> натиснув Start. ${Date.now() >= SEND_AT ? 'Повідомлення від Санти йде просто зараз.' : `Повідомлення від Санти прийде цій людині ${kyiv(SEND_AT)}.`}`, bindKb(chat));
+  tellAdmin(`✅ Готово! <b>${esc(name)}</b> натиснув Start. ${Date.now() >= SEND_AT ? 'Повідомлення від Santa Claus йде просто зараз.' : `Повідомлення від Santa Claus прийде цій людині ${kyiv(SEND_AT)}.`}`, bindKb(chat));
 }
-async function givePromo() { // код додали вже після проходження
-  if (S.finished && S.player && S.promo?.code && !S.promoSent) {
-    await say(S.player.chat, `🎁 <b>${esc(NAME_VOC)}, твій подарунок!</b>\n\nСертифікат на <b>${esc(S.promo.amount)} грн</b>, ${esc(S.promo.shop)}.\nКод: <code>${esc(S.promo.code)}</code>`);
-    S.promoSent = true; persist();
-  }
+const giftText = () => `🎁 <b>${esc(NAME_VOC)}, ось твій подарунок!</b>
+
+Ти пройшов усі п'ять світів і здолав Крижаного Велетня. За це Santa Claus дарує тобі <b>${S.gift.amount} грн</b> на ${esc(S.gift.what)}.
+
+Збережи сертифікат. Коли назбираєш решту, покажи його вдома, і подарунок стане твоїм.`;
+const giftKb = { reply_markup: { inline_keyboard: [[{ text: '🎁 Змінити подарунок', callback_data: 'g' }]] } };
+async function photo(chat, img, caption) {
+  const f = new FormData(); f.set('chat_id', String(chat)); f.set('caption', caption); f.set('parse_mode', 'HTML'); f.set('photo', new Blob([img], { type: 'image/jpeg' }), 'sertyfikat.jpg');
+  const j = await (await fetch(`${API}/bot${TOKEN}/sendPhoto`, { method: 'POST', body: f, signal: AbortSignal.timeout(30000) })).json(); if (!j.ok) throw new Error(j.description || 'photo error');
 }
+let giving = false, giftTry = 0;
+async function giveGift(img) { // після проходження сертифікат приходить іще й у Telegram: картинкою, а якщо її немає, то текстом
+  if (giving || (!img && Date.now() < giftTry) || !(S.finished && S.player && !S.giftSent)) return;
+  giving = true; giftTry = Date.now() + 30000;
+  try {
+    let ok = false; if (img) try { await photo(S.player.chat, img, giftText()); ok = true; } catch (e) { log('photo failed', e.message); }
+    if (!ok) await say(S.player.chat, giftText());
+    S.giftSent = Date.now(); persist(); log('gift sent', ok ? 'photo' : 'text');
+  } catch (e) { log('gift failed', e.message); }
+  giving = false;
+}
+const askGift = () => { S.step = 'what'; persist(); return say(S.admin, `Зараз у сертифікаті: <b>${S.gift.amount} грн на ${esc(S.gift.what)}</b>.\n\nНа що подарунок? Напишіть так, щоб підходило після слова «на». Наприклад: нові навушники.`); };
 
 async function onMessage(m) {
   if (m.chat.type !== 'private') return;
@@ -107,22 +123,22 @@ async function onMessage(m) {
   if (start && ADMIN_KEY && start[1] === ADMIN_KEY) {
     S.admin = chat; if (S.player?.chat === chat) S.player = null; persist(); log('admin linked');
     await say(chat, `Вітаю! Це пульт сюрпризу для брата, його бачите тільки ви.\n\n${status()}`, adminKb);
-    return say(chat, `<b>Що зробити:</b>\n1. Покажіть брату листівку з QR-кодом або надішліть це посилання. Він має натиснути Start:\n${inviteLink()}\n\n2. Натисніть «🎁 Додати код», коли купите сертифікат.`);
+    return say(chat, `<b>Що зробити:</b>\n1. Покажіть брату листівку з QR-кодом або надішліть це посилання. Він має натиснути Start:\n${inviteLink()}\n\n2. Якщо подарунок зміниться, натисніть «🎁 Змінити подарунок».`);
   }
 
   if (chat === S.admin) {
     if (start) return say(chat, isInvite(start[1]) ? 'Код працює. Тепер його має відсканувати брат зі свого телефона.' : status(), adminKb);
     if (text === '📋 Стан' || text === '/status') { S.step = null; return say(chat, status(), adminKb); }
-    if (text === '🔗 Посилання для брата') return say(chat, `Надішліть брату:\n\nГлянь, тут можна написати листа Санті 😄 ${inviteLink()}`);
-    if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); return say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить, а справжній код у ньому не показується.'); }
-    if (text === '🎁 Додати код' || text === '/promo') { S.step = 'code'; persist(); return say(chat, 'Надішліть код сертифіката одним повідомленням. Якщо є ще й PIN або посилання, напишіть усе разом.'); }
-    if (S.step === 'code' && text) { S.draft = { code: text.slice(0, 400) }; S.step = 'amount'; persist(); return say(chat, 'Яка сума в гривнях? Напишіть тільки число, наприклад 1500.'); }
+    if (text === '🔗 Посилання для брата') return say(chat, `Надішліть брату:\n\nГлянь, тут можна написати листа Santa Claus 😄 ${inviteLink()}`);
+    if (text === '🧪 Показати повідомлення' || text === '/test') { await midnight(chat, S.testKey); await say(chat, 'Таке повідомлення отримає брат. Посилання тут тестове: можете пройти гру, його прогрес це не змінить.\n\nА це прийде йому після перемоги, разом із картинкою сертифіката:'); return say(chat, giftText()); }
+    if (['🎁 Змінити подарунок', '🎁 Додати код', '/gift'].includes(text)) return askGift();
+    if (S.step === 'what' && text) { S.newWhat = text.replace(/\s+/g, ' ').replace(/^на /i, '').slice(0, 60); S.step = 'amount'; persist(); return say(chat, 'Яка сума в гривнях? Напишіть тільки число, наприклад 1500.'); }
     if (S.step === 'amount' && text) {
       const n = parseInt(text.replace(/\s/g, ''), 10);
       if (!(n > 0 && n < 100000)) return say(chat, 'Не зрозуміла суму. Напишіть тільки число, наприклад 1500.');
-      S.draft.amount = n; S.step = 'shop'; persist(); return say(chat, 'Який це магазин? Наприклад: Rozetka.');
+      S.gift = { what: S.newWhat, amount: n }; S.step = null; delete S.newWhat; const again = S.giftSent; S.giftSent = 0; giftTry = 0; persist(); log('gift changed');
+      await say(chat, `Збережено. У сертифікаті буде: <b>${n} грн на ${esc(S.gift.what)}</b>.${again ? '\n\nБрат уже пройшов гру, тож я надсилаю йому оновлений подарунок.' : ''}`, adminKb); return giveGift();
     }
-    if (S.step === 'shop' && text) { S.promo = { ...S.draft, shop: text.slice(0, 60) }; S.step = null; S.draft = null; persist(); log('promo saved'); await say(chat, `Збережено: <b>${S.promo.amount} грн</b>, ${esc(S.promo.shop)}\nКод: <code>${esc(S.promo.code)}</code>\n\nЯкщо щось не так, натисніть «🎁 Додати код» ще раз.`, adminKb); return givePromo(); }
     return say(chat, status(), adminKb);
   }
 
@@ -137,19 +153,22 @@ async function onMessage(m) {
   }
   if (S.sent && isPlayer) return say(chat, `🎅 Сани чекають на тебе! Гра тут: ${playLink(S.playKey)}`);
   if (isPlayer && Date.now() >= SEND_AT) return tick(); // після півночі одразу надсилаємо гру
-  if (start) return say(chat, `🎅 <b>Хо-хо-хо! Вітаю на пошті Санта-Клауса.</b>\n\nЯк минув твій рік і чого тобі хочеться на свята? Напиши мені листа просто сюди. Його прочитаю я і мої помічники.`);
-  if (isPlayer && text) { S.letters = [...(S.letters || []), text.slice(0, 1000)].slice(-20); persist(); tellAdmin(`✉️ Лист Санті від <b>${esc(name)}</b>:\n\n${esc(text.slice(0, 1500))}`); }
+  if (start) return say(chat, `🎅 <b>Хо-хо-хо! Вітаю на пошті Santa Claus.</b>\n\nЯк минув твій рік і чого тобі хочеться на свята? Напиши мені листа просто сюди. Його прочитаю я і мої помічники.`);
+  if (isPlayer && text) { S.letters = [...(S.letters || []), text.slice(0, 1000)].slice(-20); persist(); tellAdmin(`✉️ Лист до Santa Claus від <b>${esc(name)}</b>:\n\n${esc(text.slice(0, 1500))}
+
+<i>Зараз у сертифікаті ${S.gift.amount} грн на ${esc(S.gift.what)}. Якщо в листі інше бажання, подарунок можна змінити.</i>`, giftKb); }
   return say(chat, `📬 Лист уже летить на Північний полюс. Дякую!\n\nЗазирни сюди в новорічну ніч, рівно опівночі. 🎄`);
 }
 async function onCallback(q) {
   tg('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
   if (q.from.id !== S.admin) return;
+  if (q.data === 'g') return askGift();
   const t = /^([tf]):(-?\d+)$/.exec(q.data || '');
   if (t) {
     if (S.player?.chat !== +t[2] || S.sent || Date.now() >= SEND_AT) return say(S.admin, 'Ця кнопка вже не діє.\n\n' + status(), adminKb);
     if (t[1] === 't') { try { await midnight(S.player.chat, S.testKey); log('test message sent to tester'); } catch (e) { return say(S.admin, `⚠️ Не вдалося надіслати: ${esc(e.message)}`); } }
     const n = S.player.name; freePlayer();
-    return say(S.admin, `${t[1] === 't' ? `✅ Повідомлення від Санти щойно прийшло акаунту <b>${esc(n)}</b>, з тестовим посиланням.\n\n` : ''}Місце для брата знову вільне. Опівночі <b>${esc(n)}</b> нічого не отримає.`, adminKb);
+    return say(S.admin, `${t[1] === 't' ? `✅ Повідомлення від Santa Claus щойно прийшло акаунту <b>${esc(n)}</b>, з тестовим посиланням.\n\n` : ''}Місце для брата знову вільне. Опівночі <b>${esc(n)}</b> нічого не отримає.`, adminKb);
   }
   const m = /^p:(-?\d+)$/.exec(q.data || '');
   if (m && S.others[m[1]]) bindPlayer(+m[1], S.others[m[1]]);
@@ -165,10 +184,11 @@ async function poll() {
   for (;;) {
     try {
       if (!me) {
-        me = await tg('getMe'); log('bot ready', me.username, 'admin', !!S.admin, 'player', !!S.player, 'promo', !!S.promo?.code, 'sent', !!S.sent);
+        me = await tg('getMe'); log('bot ready', me.username, 'admin', !!S.admin, 'player', !!S.player, 'gift', S.gift.amount, 'sent', !!S.sent);
         await tg('deleteWebhook').catch(() => {});
-        tg('setMyDescription', { description: '🎅 Пошта Санта-Клауса. Натисни Start і напиши мені листа!' }).catch(() => {});
+        tg('setMyDescription', { description: '🎅 Пошта Santa Claus. Натисни Start і напиши мені листа!' }).catch(() => {});
       }
+      if (S.admin && !S.v2) { S.v2 = 1; S.step = null; persist(); await say(S.admin, `Гру оновлено. Код магазину більше не потрібен: у сертифікаті тепер ${S.gift.amount} грн на ${esc(S.gift.what)}. Змінити можна кнопкою «🎁 Змінити подарунок».\n\nОсь що отримає брат після перемоги, разом із картинкою сертифіката:`, adminKb).catch(() => {}); trySay(S.admin, giftText()); }
       await sendTest().catch(e => log('test failed', e.message));
       if (S.admin && S.player && !S.askedTest && Date.now() < SEND_AT) { S.askedTest = 1; persist(); tellAdmin(`Зараз місце брата займає <b>${esc(S.player.name)}</b>. Якщо це тестовий акаунт, натисніть кнопку.`, bindKb(S.player.chat)); }
       const ups = await tg('getUpdates', { offset: S.offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 40000);
@@ -191,7 +211,7 @@ async function tick() {
     try {
       await midnight(S.player.chat, S.playKey);
       S.sent = Date.now(); persist(); log('MIDNIGHT SENT');
-      tellAdmin('🎉 Повідомлення від Санти доставлено братові. З Новим роком!');
+      tellAdmin('🎉 Повідомлення від Santa Claus доставлено братові. З Новим роком!');
     } catch (e) {
       fails++; nextTry = now + (e.retry ? e.retry * 1000 : e.code === 403 ? 60000 : Math.min(30000, 1000 * fails));
       log('midnight failed', e.message);
@@ -199,10 +219,11 @@ async function tick() {
     }
     busy = false;
   }
-  // нагадування сестрі
+  if (S.finished && !S.giftSent && now > S.finished + 25000) giveGift();
+  // нагадування
   if (S.admin && now < SEND_AT) for (const h of [10, 5, 2, 0.5]) {
     const at = SEND_AT - h * 3600e3;
-    if (now >= at && now < at + 600e3 && !S.alerts[h]) { S.alerts[h] = 1; persist(); if (!S.player || !S.promo?.code) tellAdmin(`⏰ До опівночі залишилося ${h === 0.5 ? '30 хвилин' : h === 2 ? '2 години' : h + ' годин'}.\n\n${status()}`); }
+    if (now >= at && now < at + 600e3 && !S.alerts[h]) { S.alerts[h] = 1; persist(); if (!S.player) tellAdmin(`⏰ До опівночі залишилося ${h === 0.5 ? '30 хвилин' : h === 2 ? '2 години' : h + ' годин'}.\n\n${status()}`); }
   }
   if (S.admin && !S.player && now >= SEND_AT && !S.alerts.late) { S.alerts.late = 1; persist(); tellAdmin(`⚠️ Уже опівніч, а брат не натиснув Start. Щойно він натисне, повідомлення прийде одразу. Або надішліть гру самі:\n${playLink(S.playKey)}`); }
 }
@@ -217,11 +238,11 @@ const role = k => k && k === S.playKey ? 'player' : k && k === S.testKey ? 'test
 http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/health') return json(res, 200, { ok: true, bot: !!me, token: !!TOKEN, admin: !!S.admin, player: !!S.player, promo: !!S.promo?.code, sent: !!S.sent, sendAt: new Date(SEND_AT).toISOString() });
+    if (u.pathname === '/health') return json(res, 200, { ok: true, bot: !!me, token: !!TOKEN, admin: !!S.admin, player: !!S.player, gift: S.gift.amount, sent: !!S.sent, sendAt: new Date(SEND_AT).toISOString() });
     if (u.pathname === '/api/me') {
       const k = u.searchParams.get('k'), r = role(k);
       if (r === 'player' && Date.now() < SEND_AT) return json(res, 200, { role: r, locked: SEND_AT - Date.now() });
-      return json(res, 200, { role: r, name: r === 'guest' ? '' : NAME, voc: r === 'guest' ? '' : NAME_VOC, save: r === 'guest' ? null : S.saves[k] || null });
+      return json(res, 200, { role: r, name: r === 'guest' ? '' : NAME, gift: r === 'guest' ? null : S.gift, voc: r === 'guest' ? '' : NAME_VOC, save: r === 'guest' ? null : S.saves[k] || null });
     }
     if (u.pathname === '/api/save' && req.method === 'POST') {
       const b = await body(req), r = role(b.k); if (r === 'guest') return json(res, 200, { ok: false });
@@ -232,12 +253,20 @@ http.createServer(async (req, res) => {
     }
     if (u.pathname === '/api/finish' && req.method === 'POST') {
       const b = await body(req), r = role(b.k), done = (S.saves[b.k]?.level || 0) >= 6;
-      if (r !== 'player') return json(res, 200, { role: r, name: r === 'test' ? NAME : '', amount: 1500, shop: 'Rozetka', code: 'ТЕСТОВИЙ-КОД' });
+      if (r !== 'player') return json(res, 200, { role: r, name: r === 'test' ? NAME : '', amount: S.gift.amount, what: S.gift.what });
       if (!done || Date.now() < SEND_AT) return json(res, 403, { error: 'not finished' });
       const first = !S.finished; S.finished ||= Date.now();
-      if (S.promo?.code) S.promoSent = true; persist();
-      if (first) tellAdmin(S.promo?.code ? '🏆 Брат пройшов гру й отримав сертифікат!' : '🏆 Брат пройшов гру, але коду ще немає. Натисніть «🎁 Додати код», і я одразу надішлю його братові.');
-      return json(res, 200, { role: r, name: NAME, amount: S.promo?.amount || null, shop: S.promo?.shop || null, code: S.promo?.code || null });
+      persist();
+      if (first) tellAdmin(`🏆 Брат пройшов гру й отримав сертифікат: ${S.gift.amount} грн на ${esc(S.gift.what)}.`);
+      return json(res, 200, { role: r, name: NAME, amount: S.gift.amount, what: S.gift.what });
+    }
+    if (u.pathname === '/api/cert' && req.method === 'POST') { // картинка сертифіката, намальована в браузері
+      const k = u.searchParams.get('k'), r = role(k), parts = []; let n = 0; if (r === 'guest') return json(res, 403, { ok: false });
+      for await (const c of req) { n += c.length; if (n > 2e6) return json(res, 413, { ok: false }); parts.push(c); }
+      const img = Buffer.concat(parts); if (img[0] !== 0xff || img[1] !== 0xd8) return json(res, 400, { ok: false });
+      if (r === 'player') { if (S.finished) await giveGift(img); return json(res, 200, { ok: !!S.giftSent }); }
+      if (S.admin && Date.now() > (S.certTest || 0) + 60000) { S.certTest = Date.now(); photo(S.admin, img, '🧪 Тестову гру пройдено. Таку картинку отримає брат, із таким текстом:\n\n' + giftText()).catch(e => log('test photo', e.message)); }
+      return json(res, 200, { ok: true });
     }
     let p = path.normalize(decodeURIComponent(u.pathname)); if (p === '/') p = '/index.html';
     const f = path.join(PUB, p);

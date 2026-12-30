@@ -2,7 +2,7 @@
 let ac, out, mus, timer, step = 0, next = 0, mood = 'calm';
 export const snd = { on: true, music: true };
 export function initAudio() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
   out = ac.createGain(); out.gain.value = .5; const cp = ac.createDynamicsCompressor(); out.connect(cp); cp.connect(ac.destination);
   mus = ac.createGain(); mus.gain.value = .3; const d = ac.createDelay(1), fb = ac.createGain(), w = ac.createGain(); d.delayTime.value = .31; fb.gain.value = .38; w.gain.value = .35; mus.connect(out); mus.connect(d); d.connect(fb); fb.connect(d); d.connect(w); w.connect(out);
@@ -42,4 +42,4 @@ const FX = {
 export function sfx(n, ...a) { if (ac && ac.state === 'running' && snd.on) try { FX[n]?.(...a); } catch {} }
 export function note(m, v = .5) { if (ac && snd.on) bell(ac.currentTime, m, v, 1.4, out); }
 export function setMood(m) { mood = m; }
-export function hush(on) { if (ac) on ? ac.suspend() : ac.resume(); }
+export function hush(on) { if (ac && ac.state !== 'closed') (on ? ac.suspend() : ac.resume())?.catch?.(() => {}); }

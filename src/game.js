@@ -40,7 +40,8 @@ G.init = (canvas, quality) => {
   G.ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: .22, depthWrite: false })); G.scene.add(G.ghost); G.ghost.visible = false;
   const pg = new THREE.BoxGeometry(.13, .13, .13); G.pm = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ color: 0xffffff }), 400); G.pm.frustumCulled = false; G.pm.count = 0; G.pm.setColorAt(0, new THREE.Color(1, 1, 1)); G.scene.add(G.pm);
   G.beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.scene.add(G.beam); G.beam.visible = false;
-  G.p = makePlayer(); G.resize(); addEventListener('resize', G.resize);
+  G.p = makePlayer(); G.resize(); addEventListener('resize', G.resize); addEventListener('orientationchange', () => { for (const t of [100, 400, 900]) setTimeout(G.resize, t); });
+  canvas.addEventListener('webglcontextrestored', () => setTimeout(() => { if (G.level) G.setSky(G.skyNow); G.resize(); }, 0));
 };
 G.resize = () => { const w = innerWidth, h = innerHeight; G.r.setSize(w, h, false); G.camera.aspect = w / h; G.camera.fov = w < h ? 82 : 68; G.camera.updateProjectionMatrix(); if (G.comp) { G.comp.setPixelRatio(G.pr); G.comp.setSize(w, h); } };
 
@@ -72,7 +73,7 @@ G.boxHit = (x, y, z, r, h) => { // чи перетинає тверде
 G.moveBox = (p, v, r, h, dt) => { let g = false; p.x += v.x * dt; if (G.boxHit(p.x, p.y, p.z, r, h)) { p.x -= v.x * dt; v.x = 0; } p.z += v.z * dt; if (G.boxHit(p.x, p.y, p.z, r, h)) { p.z -= v.z * dt; v.z = 0; } p.y += v.y * dt; if (G.boxHit(p.x, p.y, p.z, r, h)) { if (v.y < 0) { g = true; p.y = Math.ceil(p.y - EPS); if (G.boxHit(p.x, p.y, p.z, r, h)) p.y -= v.y * dt; } else p.y -= v.y * dt; v.y = 0; } return g; };
 
 function makePlayer() {
-  const H = human({ top: 0x2a6df4, stripe: 0xffffff, pants: 0x232a3d, scarf: 0xe23b4e, phones: true, skin: 0xf1c39d, hair: 0x5a3a22 }); G.scene.add(H.g);
+  const H = human({ top: 0x1f8f63, stripe: 0xffd24a, pants: 0x2b2f36, scarf: 0xff9d2e, phones: true, skin: 0xf1c39d, hair: 0x5a3a22 }); G.scene.add(H.g);
   const R = .3, HT = 1.78;
   const p = {
     H, pos: V(), v: V(), hp: 5, inv: 0, ground: false, ge: null, coy: 0, buf: 0, face: 0, ph: 0, swing: 0, tier: 0, sword: 0, items: {}, slot: 0, digT: 0, dig: null, stuck: 0, regen: 0,
@@ -178,17 +179,17 @@ G.load = (L, cpIdx = 0) => {
   G.setSky(L.sky); w.build(); G.root.add(w.group); L.stage = 0; L.stages.forEach(s => s.t0 = null); L.start(w); const c = cpIdx && G.ents.find(e => e.idx === cpIdx); const s = c ? { idx: cpIdx, pos: V(c.pos.x, c.pos.y + .05, c.pos.z), yaw: L.cpYaw ?? L.spawn[3] } : { idx: 0, pos: V(...L.spawn), yaw: L.spawn[3] }; G.cp = s; p.respawn(); p.inv = 0; G.cam.pitch = -.22; p.face = p.H.g.rotation.y = s.yaw + Math.PI; p.hand(); if (cpIdx) L.onResume?.(cpIdx);
   G.torch.intensity = L.torch || 0; setMood(L.mood || 'calm'); ui.level(L); ui.inv(); ui.hp(); G.nextStage(true);
 };
-G.setSky = s => { const U = G.skyU; U.top.value.set(s.top); U.mid.value.set(s.mid); U.bot.value.set(s.bot ?? s.mid); U.sun.value.set(...s.dir).normalize(); U.sunC.value.set(s.sun); U.au.value = s.aurora ?? 0; U.st.value = s.stars ?? 0; G.scene.fog = new THREE.Fog(s.fog ?? s.mid, s.near ?? 30, s.far ?? 130); G.hemi.color.set(s.hemi ?? 0xbfd8ff); G.hemi.groundColor.set(s.ground ?? 0x50525e); G.hemi.intensity = s.amb ?? 1; G.sun.color.set(s.light ?? 0xffffff); G.sun.intensity = s.pow ?? 2; G.sun.visible = (s.pow ?? 2) > 0; G.sunDir = V(...s.dir).normalize(); G.snow.visible = s.snow !== false; G.r.toneMappingExposure = s.exp ?? 1.12;
+G.setSky = s => { G.skyNow = s; const U = G.skyU; U.top.value.set(s.top); U.mid.value.set(s.mid); U.bot.value.set(s.bot ?? s.mid); U.sun.value.set(...s.dir).normalize(); U.sunC.value.set(s.sun); U.au.value = s.aurora ?? 0; U.st.value = s.stars ?? 0; G.scene.fog = new THREE.Fog(s.fog ?? s.mid, s.near ?? 30, s.far ?? 130); G.hemi.color.set(s.hemi ?? 0xbfd8ff); G.hemi.groundColor.set(s.ground ?? 0x50525e); G.hemi.intensity = s.amb ?? 1; G.sun.color.set(s.light ?? 0xffffff); G.sun.intensity = s.pow ?? 2; G.sun.visible = (s.pow ?? 2) > 0; G.sunDir = V(...s.dir).normalize(); G.snow.visible = s.snow !== false; G.r.toneMappingExposure = s.exp ?? 1.12;
   if (G.high) { const pm = new THREE.PMREMGenerator(G.r), sc = new THREE.Scene(), old = G.scene.environment; G.sky.parent.remove(G.sky); sc.add(G.sky); const rt = pm.fromScene(sc, 0, .1, 200); G.scene.add(G.sky); G.scene.environment = rt.texture; G.scene.environmentIntensity = s.env ?? .5; G.envRT?.dispose(); G.envRT = rt; pm.dispose(); } };
 G.nextStage = first => { const L = G.level; if (!first) { L.stage++; sfx('good'); } const s = L.stages[L.stage]; if (s) { s.t0 = G.time; s.enter?.(); ui.goal(s.text, L.stage, L.stages.length); } else ui.goal(''); };
 G.stage = () => G.level?.stages[G.level.stage];
 G.sim = dt => { // один крок логіки
   G.time += dt; for (const e of G.ents) if (e.solid) (e.last ||= V()).copy(e.pos); for (const e of [...G.ents]) if (!e.dead) e.update?.(dt); G.p.step(dt); G.level.update?.(dt); const s = G.stage(); if (s?.done && !G.p.dead && s.done()) G.nextStage();
 };
-let acc = 0, fpsT = 0, fpsN = 0, low = 0;
+let fpsT = 0, fpsN = 0, low = 0, was = 0;
 G.frame = dt => {
-  if (!G.level) return; if (!G.paused) { acc = Math.min(acc + dt, .12); while (acc >= 1 / 60) { G.sim(1 / 60); acc -= 1 / 60; if (G.paused) break; } } G.world.flush(); G.view(dt); if (G.comp && G.high) G.comp.render(); else G.r.render(G.scene, G.camera);
-  if (!G.paused && !G.fixedQ) { fpsT += dt; fpsN++; if (fpsT > 2.5) { const f = fpsN / fpsT; fpsT = fpsN = 0; if (f < 36 && ++low >= 2) { low = 0; G.degrade(); } else if (f > 45) low = 0; } }
+  if (!G.level) return; if (!G.paused) { const d = Math.min(dt, .12), n = Math.ceil(d * 60 - .02), h = d / n; for (let i = 0; i < n && !G.paused; i++) G.sim(h); } G.world.flush(); G.view(dt); if (G.comp && G.high) G.comp.render(); else G.r.render(G.scene, G.camera);
+  if (!G.paused && !G.fixedQ) { fpsT += dt; fpsN++; if (fpsT > 2.5) { const f = fpsN / fpsT; fpsT = fpsN = 0; if (f < 36 && ++low >= 2) { low = 0; if (was && f > 26 && f < was * 1.1) G.fixedQ = true; else { was = f; G.degrade(); } } else if (f > 45) low = 0; } }
 };
 G.degrade = () => { if (G.pr > 1.01) { G.pr = Math.max(1, G.pr - .35); G.r.setPixelRatio(G.pr); G.resize(); } else if (G.comp) { G.comp = null; } else if (G.r.shadowMap.enabled) { G.r.shadowMap.enabled = false; G.sun.castShadow = false; ATLAS.mat.needsUpdate = true; G.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); } else if (G.pr > .65) { G.pr = .65; G.r.setPixelRatio(G.pr); G.resize(); } };
 const dm = new THREE.Object3D();
