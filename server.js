@@ -83,7 +83,7 @@ ${S.sent ? `✅ Повідомлення надіслано: ${kyiv(S.sent)}` : 
 ${S.finished ? `🏆 Гру пройдено: ${kyiv(S.finished)}` : sv ? `🎮 Гра почалася, зірок: ${Math.min(5, sv.level || 0)} з 5` : '🎮 Гру ще не почато'}`;
 }
 function bindPlayer(chat, name) {
-  S.player = { chat, name }; persist();
+  S.player = { chat, name }; persist(); log('player linked');
   tellAdmin(`✅ Готово! <b>${esc(name)}</b> натиснув Start. Повідомлення від Санти прийде цій людині ${kyiv(SEND_AT)}.`);
 }
 async function givePromo() { // код додали вже після проходження
@@ -100,7 +100,7 @@ async function onMessage(m) {
   const start = text.match(/^\/start(?:\s+(\S+))?/);
 
   if (start && ADMIN_KEY && start[1] === ADMIN_KEY) {
-    S.admin = chat; if (S.player?.chat === chat) S.player = null; persist();
+    S.admin = chat; if (S.player?.chat === chat) S.player = null; persist(); log('admin linked');
     await say(chat, `Вітаю! Це пульт сюрпризу для брата, його бачите тільки ви.\n\n${status()}`, adminKb);
     return say(chat, `<b>Що зробити:</b>\n1. Надішліть брату це посилання, і хай натисне Start:\n${inviteLink()}\n\n2. Натисніть «🎁 Додати код», коли купите сертифікат.`);
   }
@@ -117,7 +117,7 @@ async function onMessage(m) {
       if (!(n > 0 && n < 100000)) return say(chat, 'Не зрозуміла суму. Напишіть тільки число, наприклад 1500.');
       S.draft.amount = n; S.step = 'shop'; persist(); return say(chat, 'Який це магазин? Наприклад: Rozetka.');
     }
-    if (S.step === 'shop' && text) { S.promo = { ...S.draft, shop: text.slice(0, 60) }; S.step = null; S.draft = null; persist(); await say(chat, `Збережено: <b>${S.promo.amount} грн</b>, ${esc(S.promo.shop)}\nКод: <code>${esc(S.promo.code)}</code>\n\nЯкщо щось не так, натисніть «🎁 Додати код» ще раз.`, adminKb); return givePromo(); }
+    if (S.step === 'shop' && text) { S.promo = { ...S.draft, shop: text.slice(0, 60) }; S.step = null; S.draft = null; persist(); log('promo saved'); await say(chat, `Збережено: <b>${S.promo.amount} грн</b>, ${esc(S.promo.shop)}\nКод: <code>${esc(S.promo.code)}</code>\n\nЯкщо щось не так, натисніть «🎁 Додати код» ще раз.`, adminKb); return givePromo(); }
     return say(chat, status(), adminKb);
   }
 
@@ -145,7 +145,7 @@ async function poll() {
   for (;;) {
     try {
       if (!me) {
-        me = await tg('getMe'); log('bot ready', me.username);
+        me = await tg('getMe'); log('bot ready', me.username, 'admin', !!S.admin, 'player', !!S.player, 'promo', !!S.promo?.code, 'sent', !!S.sent);
         await tg('deleteWebhook').catch(() => {});
         tg('setMyDescription', { description: '🎅 Пошта Санта-Клауса. Натисни Start і напиши мені листа!' }).catch(() => {});
       }
