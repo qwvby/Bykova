@@ -1,0 +1,1 @@
+{"name":"santa-quest","private":true,"type":"module","engines":{"node":">=20"},"scripts":{"start":"node server.js","dev-build":"esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=public/game.js && gzip -9kf public/game.js"},"devDependencies":{"three":"0.188","esbuild":"^0.25.0"}}
