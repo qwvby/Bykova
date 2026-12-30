@@ -26,7 +26,7 @@ function countdown(ms) { const end = performance.now() + ms; $('load').innerHTML
 function menu() {
   G.load(LEVELS[Math.min(S.level, 5)], 0); G.paused = true; setMood('calm'); G.cine = orbit(); $('menu').hidden = false; $('hud').hidden = true; const done = S.level >= 6;
   $('play').textContent = done ? 'Мій сертифікат' : S.level || S.cp ? 'Продовжити пригоду' : 'Почати пригоду'; $('stars').innerHTML = [0, 1, 2, 3, 4].map(i => `<i class="${i < S.level ? 'on' : ''}">★</i>`).join('');
-  $('levels').innerHTML = S.level ? LEVELS.map((L, i) => `<button data-l="${i}" ${i > S.level ? 'disabled' : ''}>${i < 5 ? i + 1 : '⚔'}</button>`).join('') : '';
+  const tst = me.role === 'test'; $('levels').innerHTML = S.level || tst ? LEVELS.map((L, i) => `<button data-l="${i}" ${i > S.level && !tst ? 'disabled' : ''}>${i < 5 ? i + 1 : '⚔'}</button>`).join('') : '';
 }
 function orbit() { let a = 0; return dt => { a += dt * .06; const p = G.p.pos, h = 3.2, r = 6.5, o = V(p.x, p.y + 1.6, p.z), b = G.cp.yaw + .5 + Math.sin(a) * .9, d = V(-Math.sin(b + Math.PI) * -r, h, -Math.cos(b + Math.PI) * -r); const k = V().copy(d).normalize(), l = d.length(), hit = G.world.ray(o, k, l); G.camera.position.copy(o).addScaledVector(k, hit ? Math.max(1.5, hit.t - .4) : l); G.camera.lookAt(o.x, o.y + .2, o.z); G.p.H.g.position.copy(p); }; }
 function play(i, cp = 0) {
