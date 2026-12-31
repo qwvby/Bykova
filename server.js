@@ -203,7 +203,11 @@ async function poll() {
       }
       if (S.admin && !S.v2) { S.v2 = 1; S.step = null; persist(); await say(S.admin, `Гру оновлено. Код магазину більше не потрібен: у сертифікаті тепер ${S.gift.amount} грн на ${esc(S.gift.what)}. Змінити можна кнопкою «🎁 Змінити подарунок».\n\nОсь що отримає брат після перемоги, разом із картинкою сертифіката:`, adminKb).catch(() => {}); trySay(S.admin, giftText()); }
       if (S.admin && !S.v3 && CARD) { S.v3 = 1; persist(); await say(S.admin, 'Після перемоги брат отримає ще й цю листівку, а одразу за нею сертифікат:').catch(() => {}); if (await sendCard(S.admin)) log('card shown to admin'); }
-      if (S.admin && E.SHOW_END && S.shownEnd !== E.SHOW_END) { S.shownEnd = E.SHOW_END; persist(); if (E.SHOW_END.startsWith('test')) await showEnd(Object.keys(S.testers).map(Number).filter(c => c !== S.admin && c !== S.player?.chat), 'tester'); else await showEnd(); }
+      if (S.admin && E.SHOW_END && S.shownEnd !== E.SHOW_END) { S.shownEnd = E.SHOW_END; persist();
+        const ids = Object.keys(S.testers).map(Number).filter(c => c !== S.admin && c !== S.player?.chat), nm = E.SHOW_END.match(/^name:([^:]+)/);
+        log('testers', ids.map(c => S.others[c] || '?').join(' | '));
+        if (nm) { const hit = ids.filter(c => new RegExp('^(' + nm[1] + ')', 'i').test(S.others[c] || '')); if (hit.length === 1) await showEnd(hit, S.others[hit[0]]); else log('name matches', hit.length, 'nothing sent'); }
+        else if (E.SHOW_END.startsWith('test')) await showEnd(Object.keys(S.testers).map(Number).filter(c => c !== S.admin && c !== S.player?.chat), 'tester'); else await showEnd(); }
       await sendTest().catch(e => log('test failed', e.message));
       if (S.admin && S.player && !S.askedTest && Date.now() < SEND_AT) { S.askedTest = 1; persist(); tellAdmin(`Зараз місце брата займає <b>${esc(S.player.name)}</b>. Якщо це тестовий акаунт, натисніть кнопку.`, bindKb(S.player.chat)); }
       const ups = await tg('getUpdates', { offset: S.offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 40000);
